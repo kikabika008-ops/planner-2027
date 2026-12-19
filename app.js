@@ -691,6 +691,20 @@
     CLOSED: 'eClosed', BAD_LOGIN: 'eLogin', NO_MAIL: 'eNoMail', EMAIL_EXISTS: 'eExists', NETWORK: 'eNet', WEAK_PASSWORD: 'passP', INVALID_EMAIL: 'eLogin', TOO_MANY_ATTEMPTS_TRY_LATER: 'eMany',
     INVALID_LOGIN_CREDENTIALS: 'ePass', INVALID_PASSWORD: 'ePass', EMAIL_NOT_FOUND: 'ePass'
   }[e.code] || 'eOther');
+  function rejectPassword(form) {
+    const { pass } = form.elements;
+    if (!pass) return;
+    passFx.scatter(pass);
+    pass.focus({ preventScroll: true });
+  }
+  // A password that is too short gets the same answer as a wrong one
+  dlg.addEventListener('invalid', (e) => {
+    const { target } = e;
+    if (target.name !== 'pass' || !target.validity.tooShort || !target.form.elements.login.validity.valid) return;
+    e.preventDefault();
+    target.form.querySelector('.err').textContent = t('passP');
+    rejectPassword(target.form);
+  }, true);
   // Runs a request from a dialog form: locks its buttons and shows the reason when it fails
   async function attempt(form, fn) {
     const buttons = [...form.querySelectorAll('button')];
@@ -700,6 +714,7 @@
     try { await fn(); } catch (e) {
       if (!e.code) console.error(e);
       err.textContent = authError(e);
+      if (['ePass', 'passP'].some((k) => err.textContent === t(k))) rejectPassword(form);
     }
     buttons.forEach((b) => { b.disabled = false; });
   }
@@ -967,6 +982,7 @@
     sign: (f, _, form) => {
       attempt(form, async () => {
         await cloud.enter(f.login.value, f.pass.value, form.dataset.type === 'up');
+        await passFx.dance(form.elements.pass);
         if (guestState()) show(`<h2>${t('guestT')}</h2><p>${t('guestP')}</p><div class="acts"><button class="btn" data-act="moveGuest">${t('guestYes')}</button><button class="btn soft" data-act="closeDlg">${t('guestNo')}</button></div>`);
         else { dlg.close(); toast(t('signedIn')); }
       });
