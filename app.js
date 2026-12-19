@@ -10,7 +10,7 @@
   const STAGES = ['lead', 'talk', 'work', 'paid'];
   const STAGE_NAME = { lead: 'sLead', talk: 'sTalk', work: 'sWork', paid: 'sPaid' };
   const DURATIONS = [30, 60, 90, 120, 180, 240];
-  const FOCUS = [15, 25, 50];
+  const FOCUS = { min: 5, max: 90, step: 5 };
   const AREAS = Object.keys(window.PLANNER_AREAS);
   const VIEWS = ['today', 'week', 'goals', 'orders', 'year', 'balance'];
 
@@ -95,7 +95,7 @@
     return {
       v: 2, lang: one(raw.lang, LANGS, 'ru'), name: str(raw.name).slice(0, 40),
       timer: tm && Number.isFinite(tm.end) && pos(tm.mins) && inRange(tm.day) ? { end: tm.end, mins: tm.mins, day: tm.day } : null,
-      focusLen: one(raw.focusLen, FOCUS, 25),
+      focusLen: clamp(Math.round(pos(raw.focusLen) / FOCUS.step) * FOCUS.step || 25, FOCUS.min, FOCUS.max),
       goals: arr(raw.goals).map((g) => ({
         id: str(g.id) || uid(), type: one(g.type, ['money', 'count', 'steps'], 'count'), seed: one(g.seed, ['license', 'orders'], ''),
         title: str(g.title), target: pos(g.target) || null, unit: one(g.unit, CURRENCIES, CURRENCIES[0]), due: isDate(g.due) ? g.due : LAST,
@@ -123,7 +123,7 @@
     normalise,
     state: () => state,
     // Typed text or an open dialog would be lost by a redraw
-    busy: () => dlg.open || document.activeElement?.id === 'note' || $$('#view form .field').some((x) => x.value),
+    busy: () => sliding || dlg.open || document.activeElement?.id === 'note' || $$('#view form .field').some((x) => x.value),
     replace(next) { if (undoState) hideToast(); state = normalise({ ...next, lang: state.lang, timer: state.timer }); persist(); render(); },
     open(next) {
       const { lang } = state;
@@ -275,8 +275,54 @@
     return `<section class="panel">${title('habits', t('habits'))}${rows ? `<ul class="rows">${rows}</ul>` : `<p class="empty">${t('noHabits')}</p>`}${adder('habit', 'newHabit')}</section>`;
   }
 
-  function sleepCard(d) {
-    const n = sleepMin(d.sleep);
+  /* ---------- sliders ---------- */
+
+  let sliding = false; // a redraw would take the slider out of the user's hand
+  const hhmm = (n) => `${pad(Math.floor(n / 60) % 24)}:${pad(n % 60)}`;
+  const place = (el) => (el.value - el.min) / (el.max - el.min || 1);
+  function slider(id, { min, max, step = 1, value, name, says = '', extra = '', marks = (max - min) / step }) {
+    return `<span class="slidebox"><input type="range" class="slide" id="${id}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${esc(name)}" ${says ? `aria-valuetext="${esc(says)}"` : ''} style="--p:${(value - min) / (max - min)};--n:${marks}" ${extra}></span>`;
+  }
+  // Time axes of the sliders: first minute, length, and where the thumb rests while no time is set
+  const AXES = { slFrom: { start: 1080, span: 840, rest: 1380, name: 'bed' }, slTo: { start: 180, span: 840, rest: 420, name: 'wake' }, tkTime: { start: 360, span: 1065, name: 'time' } };
+  function timeSlider(id, time) {
+    const axis = AXES[id];
+    const from = (start, m) => (m - start + 1440) % 1440;
+    // a time typed by hand outside the usual hours gets the whole day
+    const { start, span } = time && from(axis.start, toMin(time)) > axis.span ? { start: 0, span: 1425 } : axis;
+    const none = axis.rest === undefined; // the leftmost stop of this slider means "no time"
+    const value = time ? Math.min(span, Math.round(from(start, toMin(time)) / 15) * 15) : none ? -15 : from(start, axis.rest);
+    return slider(`${id}S`, { min: none ? -15 : 0, max: span, step: 15, value, name: t(axis.name), says: time || t(none ? 'allDay' : 'slNone'), marks: (span + (none ? 15 : 0)) / 60, extra: `data-time="${id}" data-start="${start}"${time ? '' : ' data-unset'}` });
+  }
+  const timeSet = (id, time, name = '') => `<div class="tset"><label for="${id}">${t(AXES[id].name)}</label><input class="field" type="time" id="${id}" ${name && `name="${name}"`} value="${time}">${timeSlider(id, time)}</div>`;
+  const slideTime = (el) => (el.value < 0 ? '' : hhmm((Number(el.dataset.start) + Number(el.value)) % 1440));
+
+  // Shows the new value while the thumb is still moving; the change event saves it
+  const LIVE = {
+    water: (n) => { $('#waterFill').style.height = `${clamp(n / 8, 0, 1) * 100}%`; $('#waterNum').textContent = n; },
+    focusLen: (n) => { $('#clock').textContent = `${n}:00`; return t('min', { n }); },
+    tkDur: (n) => { const s = fmtDur(DURATIONS[n]); $('#durOut').textContent = s; return s; }
+  };
+  function slide(el) {
+    const p = place(el);
+    el.style.setProperty('--p', p);
+    window.plannerClick.play(p);
+    if (el.dataset.area) el.closest('li').querySelector('b').textContent = Number(el.value) || '–';
+    if (LIVE[el.id]) { const says = LIVE[el.id](Number(el.value)); if (says) el.setAttribute('aria-valuetext', says); }
+    if (!el.dataset.time) return;
+    const time = slideTime(el);
+    $(`#${el.dataset.time}`).value = time;
+    el.toggleAttribute('data-unset', !time);
+    el.setAttribute('aria-valuetext', time || t('allDay'));
+    if (el.dataset.time === 'tkTime') return;
+    for (const id of ['slFrom', 'slTo']) {
+      const other = $(`#${id}`);
+      if (!other.value) { other.value = slideTime($(`#${id}S`)); $(`#${id}S`).removeAttribute('data-unset'); }
+    }
+    $('#slFace').innerHTML = sleepFace(sleepMin({ from: $('#slFrom').value, to: $('#slTo').value }));
+  }
+
+  function sleepFace(n) {
     const at = (v) => clamp((v - 240) / 420, 0, 1); // the dial runs from 4 to 11 hours
     const ticks = Array.from({ length: 43 }, (_, i) => {
       const a = Math.PI * (1 - i / 42);
@@ -286,15 +332,17 @@
     const a = Math.PI * (1 - at(n));
     const needle = n ? `<path class="needle" d="M110 108 L${110 + 66 * Math.cos(a)} ${108 - 66 * Math.sin(a)}"/>` : '';
     const word = !n ? 'slNone' : n < 360 ? 'slLow' : n < 420 ? 'slMid' : n <= 570 ? 'slGood' : 'slLong';
-    return `<section class="panel">${title('sleep', t('sleep'), n ? `<span class="pill">${t(word)}</span>` : '')}
-      <svg class="gauge" viewBox="0 0 220 116" aria-hidden="true">${ticks}${needle}</svg>
-      ${n ? `<p class="big mid">${sleepText(n)}</p>` : `<p class="empty mid">${t(word)}</p>`}
-      <div class="pair"><label>${t('bed')}<input class="field" type="time" id="slFrom" value="${d.sleep ? d.sleep.from : ''}"></label><label>${t('wake')}<input class="field" type="time" id="slTo" value="${d.sleep ? d.sleep.to : ''}"></label></div></section>`;
+    return `<svg class="gauge" viewBox="0 0 220 116" aria-hidden="true">${ticks}${needle}</svg>
+      ${n ? `<p class="mid"><span class="big">${sleepText(n)}</span> <span class="pill">${t(word)}</span></p>` : `<p class="empty mid">${t(word)}</p>`}`;
+  }
+  function sleepCard(d) {
+    const { from, to } = d.sleep || { from: '', to: '' };
+    return `<section class="panel">${title('sleep', t('sleep'))}<div id="slFace">${sleepFace(sleepMin(d.sleep))}</div>${timeSet('slFrom', from)}${timeSet('slTo', to)}</section>`;
   }
 
   function waterCard(d) {
-    return `<section class="panel">${title('water', t('water'))}<div class="water"><div class="glass"><i style="height:${clamp(d.water / 8, 0, 1) * 100}%"></i></div><div><p class="big">${d.water}</p><p class="hint">${t('glasses')}</p></div></div>
-      <div class="bars">${Array.from({ length: 8 }, (_, i) => `<i class="${i < d.water ? 'on' : ''}"></i>`).join('')}</div>
+    return `<section class="panel">${title('water', t('water'))}<div class="water"><div class="glass"><i id="waterFill" style="height:${clamp(d.water / 8, 0, 1) * 100}%"></i></div><div><p class="big" id="waterNum">${d.water}</p><p class="hint">${t('glasses')}</p></div></div>
+      ${slider('water', { min: 0, max: Math.max(8, d.water), value: d.water, name: t('water') })}
       <div class="acts"><button class="btn soft" data-act="water" data-id="1">${t('glass')}</button><button class="btn bare" data-act="water" data-id="-1" ${d.water ? '' : 'disabled'}>${t('minus')}</button></div></section>`;
   }
 
@@ -305,7 +353,7 @@
     const face = `<span class="big" id="clock">${on ? clockText() : `${state.focusLen}:00`}</span>`;
     if (on) shown.focus = timerPct().toFixed(1); else shown.focus = 0;
     return `<section class="panel">${title('focus', t('focus'), `<span class="meta">${t('focusP', { n: d.focus })}</span>`)}${ring('focus', shown.focus, face, 'flat')}
-      ${on ? '' : `<div class="seg" role="group" aria-label="${t('focus')}">${FOCUS.map((n) => `<button data-act="focusLen" data-id="${n}" aria-pressed="${n === state.focusLen}">${t('min', { n })}</button>`).join('')}</div>`}
+      ${on ? '' : slider('focusLen', { ...FOCUS, value: state.focusLen, name: t('focus'), says: t('min', { n: state.focusLen }) })}
       <button class="btn ${on ? 'soft' : ''} wide" data-act="${on ? 'stopFocus' : 'startFocus'}">${t(on ? 'stop' : 'start')}</button></section>`;
   }
 
@@ -484,7 +532,7 @@
       const lx = anchor === 'middle' ? x : W.c + 166 * Math.cos(mid);
       return `<path class="slot" d="${sector(i, W.in, W.out)}"/>${v ? `<path class="fill" d="${sector(i, W.in, r)}"/><text class="sv" x="${(W.c + (r - 14) * Math.cos(mid)).toFixed(1)}" y="${(W.c + (r - 14) * Math.sin(mid) + 5).toFixed(1)}" text-anchor="middle">${v}</text>` : ''}<text class="sl" x="${lx.toFixed(1)}" y="${(y + 5).toFixed(1)}" text-anchor="${anchor}">${esc(areaName(a))}</text>`;
     }).join('');
-    const rows = AREAS.map((a) => `<li><label for="w-${a}">${esc(areaName(a))}</label><input type="range" id="w-${a}" data-area="${a}" min="0" max="10" step="1" value="${state.wheel[a] || 0}"><b>${state.wheel[a] || '–'}</b></li>`).join('');
+    const rows = AREAS.map((a) => `<li><label for="w-${a}">${esc(areaName(a))}</label>${slider(`w-${a}`, { min: 0, max: 10, value: state.wheel[a] || 0, name: areaName(a), extra: `data-area="${a}"` })}<b>${state.wheel[a] || '–'}</b></li>`).join('');
     let tip = `<p class="hint">${t('rateAll')}</p>`;
     if (rated.length === AREAS.length) {
       const low = AREAS.reduce((m, a) => (state.wheel[a] < state.wheel[m] ? a : m));
@@ -632,7 +680,8 @@
     const x = task || { id: '', t: '', time, dur: 60 };
     show(`<form data-form="taskEdit" data-id="${esc(x.id)}"><h2>${t(task ? 'task' : 'newTaskT')}</h2>${label('goalName', text('t', x.t, 'required'))}
       ${label('date', `<input class="field" type="date" name="date" required min="${FIRST}" max="${LAST}" value="${k}">`)}
-      <div class="pair">${label('time', `<input class="field" type="time" name="time" value="${x.time}">`)}${label('dur', `<select class="field" name="dur">${options(DURATIONS, x.dur, fmtDur)}</select>`)}</div>
+      ${timeSet('tkTime', x.time, 'time')}
+      <div class="tset"><label for="tkDur">${t('dur')}</label><b id="durOut">${fmtDur(x.dur)}</b>${slider('tkDur', { min: 0, max: DURATIONS.length - 1, value: DURATIONS.indexOf(x.dur), name: t('dur'), says: fmtDur(x.dur), extra: 'name="dur"' })}</div>
       <div class="acts"><button class="btn">${t(task ? 'save' : 'add')}</button>${task ? `<button type="button" class="btn soft" data-act="delTask" data-id="${esc(x.id)}">${t('del')}</button>` : ''}${cancelBtn()}</div></form>`, task ? '' : '[name=t]');
   }
   function goalDialog(g) {
@@ -663,7 +712,7 @@
     const share = mg && o.sum;
     show(`<form data-form="pay" data-id="${esc(o.id)}"><h2>${t('payT')}</h2><p class="sum">${esc(o.t)}${o.sum ? `, ${esc(val(o.sum, { type: 'money', unit: orderUnit() }))}` : ''}</p>
       ${og ? `<p>${esc(t('payCount', { g: goalTitle(og) }))}</p>` : ''}
-      ${share ? `<label>${esc(t('payP', { g: goalTitle(mg) }))}<input type="range" name="share" id="share" data-sum="${o.sum}" data-unit="${esc(mg.unit)}" min="0" max="100" step="5" value="50"></label><p class="sum">${t('payShare')}: <b id="shareOut">${esc(val(round2(o.sum / 2), mg))}</b></p>` : ''}
+      ${share ? `<label>${esc(t('payP', { g: goalTitle(mg) }))}${slider('share', { min: 0, max: 100, step: 5, value: 50, name: t('payShare'), extra: `name="share" data-sum="${o.sum}" data-unit="${esc(mg.unit)}"` })}</label><p class="sum">${t('payShare')}: <b id="shareOut">${esc(val(round2(o.sum / 2), mg))}</b></p>` : ''}
       <div class="acts"><button class="btn">${t('payOk')}</button>${cancelBtn()}</div></form>`);
   }
   // Chrome offers its own install prompt; iPhone needs the Share menu
@@ -739,6 +788,7 @@
   function settingsDialog() {
     show(`<h2>${t('settings')}</h2>${accountBox()}<div class="pair">${label('yourName', `<input class="field" id="name" maxlength="40" autocomplete="off" value="${esc(state.name)}">`)}
       ${label('language', `<select class="field" id="lang">${options(LANGS, state.lang, (l) => ({ uk: 'Українська', ru: 'Русский', en: 'English' }[l]))}</select>`)}</div>
+      <label class="check"><input type="checkbox" id="clicks" ${window.plannerClick.quiet() ? '' : 'checked'}>${t('clicks')}</label>
       ${standalone() ? '' : `<h3>${t('instT')}</h3>${installEvent ? `<div class="acts"><button class="btn soft" data-act="install">${t('instB')}</button></div>` : `<p>${t('instP')}</p>`}`}
       <h3>${t('icsT')}</h3><p>${t('icsP')}</p><div class="acts"><button class="btn soft" data-act="ics">${t('icsB')}</button></div>
       <h3>${t('backupT')}</h3><p>${t(cloud.login() ? 'backupC' : 'backupP')}</p><div class="acts"><button class="btn soft" data-act="export">${t('exportB')}</button><button class="btn soft" data-act="import">${t('importB')}</button></div>
@@ -818,7 +868,6 @@
       for (const k of Object.keys(state.days)) editDay(k, (d) => { d.habits = d.habits.filter((h) => h !== id); });
     }),
     water: (n) => { editDay(curDay, (d) => { d.water = clamp(d.water + Number(n), 0, 20); }); commit(); },
-    focusLen: (n) => { state.focusLen = Number(n); commit(); },
     startFocus: () => {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (Ctx && !audio) audio = new Ctx();
@@ -932,7 +981,7 @@
     taskEdit: (f, id) => {
       const name = f.t.value.trim();
       if (!name || !inRange(f.date.value)) return false;
-      const data = { t: name, time: f.time.value.slice(0, 5), dur: Number(f.dur.value) };
+      const data = { t: name, time: f.time.value.slice(0, 5), dur: DURATIONS[f.dur.value] };
       if (id) placeTask(id, f.date.value, data); else addTask(f.date.value, data);
       dlg.close();
       return true;
@@ -1024,6 +1073,8 @@
       commit();
     }
   });
+  document.addEventListener('pointerdown', (e) => { sliding = e.target.type === 'range'; });
+  for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => { sliding = false; });
   document.addEventListener('submit', (e) => {
     const form = e.target.closest('[data-form]');
     if (!form) return;
@@ -1032,6 +1083,8 @@
   });
   document.addEventListener('input', (e) => {
     const el = e.target;
+    if (el.type === 'range') slide(el);
+    else if (AXES[el.id]) $(`#${el.id}S`).parentElement.outerHTML = timeSlider(el.id, el.value.slice(0, 5));
     if (el.id === 'note') { editDay(curDay, (d) => { d.note = el.value; }); save(); }
     if (el.id === 'dumpText') draft = el.value;
     if (el.name === 'target') el.setCustomValidity('');
@@ -1039,10 +1092,13 @@
   });
   document.addEventListener('change', (e) => {
     const el = e.target;
+    if (el.id === 'water') { editDay(curDay, (d) => { d.water = Number(el.value); }); commit(); }
+    if (el.id === 'focusLen') { state.focusLen = Number(el.value); commit(); }
+    if (el.id === 'clicks') window.plannerClick.setQuiet(!el.checked);
     if (el.id === 'lang') { state.lang = el.value; commit(); settingsDialog(); }
     if (el.id === 'name') { state.name = el.value.trim(); commit(); }
     if (el.id === 'goalType') $('#targetBox').innerHTML = targetFields(el.value, null);
-    if (el.id === 'slFrom' || el.id === 'slTo') {
+    if (['slFrom', 'slTo', 'slFromS', 'slToS'].includes(el.id)) {
       const from = $('#slFrom').value.slice(0, 5);
       const to = $('#slTo').value.slice(0, 5);
       if (isTime(from) && isTime(to)) { editDay(curDay, (d) => { d.sleep = { from, to }; }); commit(); }

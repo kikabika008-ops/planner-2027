@@ -199,6 +199,7 @@ window.PLANNER_TEXT = {
   accDelB: ['Видалити назавжди', 'Удалить навсегда', 'Delete for good'],
   accGone: ['Акаунт видалено', 'Аккаунт удалён', 'Account deleted'],
   backupC: ['Записи зберігаються в акаунті та на цьому пристрої. Файл стане в пригоді як додаткова копія.', 'Записи хранятся в аккаунте и на этом устройстве. Файл пригодится как запасная копия.', 'Your entries are kept in your account and on this device. A file is a useful extra copy.'],
+  clicks: ['Клацання повзунків', 'Щелчки ползунков', 'Slider clicks'],
   backupT: ['Резервна копія', 'Резервная копия', 'Backup'],
   backupP: ['Записи зберігаються лише в цьому браузері. Збережи файл, щоб не втратити їх або перенести на інший пристрій.', 'Записи хранятся только в этом браузере. Сохрани файл, чтобы не потерять их или перенести на другое устройство.', 'Your entries are stored only in this browser. Save a file to keep them safe or move them to another device.'],
   exportB: ['Зберегти файл', 'Сохранить файл', 'Save file'],
