@@ -3,7 +3,7 @@
   const YEAR = 2027;
   const FIRST = '2026-12-01';
   const LAST = `${YEAR}-12-31`;
-  const KEY = 'planner-2027';
+  const cloud = window.plannerCloud;
   const LANGS = ['uk', 'ru', 'en'];
   const LOCALES = { uk: 'uk-UA', ru: 'ru-RU', en: 'en-GB' };
   const CURRENCIES = ['₴', '$', '€', 'zł', 'Br', '₽'];
@@ -108,13 +108,33 @@
   }
 
   function load() {
-    try { return normalise(JSON.parse(localStorage.getItem(KEY))) || fresh(); } catch { return fresh(); }
+    try { return normalise(JSON.parse(localStorage.getItem(cloud.key()))) || fresh(); } catch { return fresh(); }
   }
   function save() {
     if (undoState) hideToast(); // a later edit must not be lost by undoing an older one
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { toast(t('noSave')); }
+    persist();
+    cloud.changed();
+  }
+  function persist() {
+    try { localStorage.setItem(cloud.key(), JSON.stringify(state)); } catch { toast(t('noSave')); }
   }
   let undoState = null;
+  cloud.init({
+    normalise,
+    state: () => state,
+    // Typed text or an open dialog would be lost by a redraw
+    busy: () => dlg.open || document.activeElement?.id === 'note' || $$('#view form .field').some((x) => x.value),
+    replace(next) { if (undoState) hideToast(); state = normalise({ ...next, lang: state.lang, timer: state.timer }); persist(); render(); },
+    open(next) {
+      const { lang } = state;
+      hideToast();
+      state = next ? normalise({ ...next, lang, timer: null }) : load();
+      state.lang = lang;
+      persist();
+      render();
+    },
+    onStatus() { const el = $('#syncState'); if (el) el.textContent = syncText(); }
+  });
   let state = load();
 
   const dayData = (k) => state.days[k] || blankDay();
@@ -299,7 +319,7 @@
     const stat = (icon, value, label) => `<div class="stat">${chip(icon)}<b>${value}</b><span>${esc(label)}</span></div>`;
     const line = yearLine();
     return `<section class="panel head"><button class="icon mset" data-act="settings" aria-label="${t('settings')}">${svg('settings')}</button><div class="hello"><h1>${esc(isToday ? greeting() : date)}</h1>${isToday ? `<p>${esc(date)}</p>` : ''}
-        <div class="acts">${ico('day', shift(k, -1), t('prev'), '‹')}${ico('day', shift(k, 1), t('next'), '›')}${isToday ? (line ? `<span class="pill">${line}</span>` : '') : `<button class="btn soft" data-act="day" data-id="${today()}">${t('backToday')}</button>`}${all ? `<span class="pill">${t('doneOf', { a: done, b: all })}</span>` : ''}</div></div>
+        <div class="acts">${ico('day', shift(k, -1), t('prev'), '‹')}${ico('day', shift(k, 1), t('next'), '›')}${isToday ? (line ? `<span class="pill">${line}</span>` : '') : `<button class="btn soft" data-act="day" data-id="${today()}">${t('backToday')}</button>`}${all ? `<span class="pill">${t('doneOf', { a: done, b: all })}</span>` : ''}${cloud.enabled && !cloud.login() && isToday ? `<button class="btn soft" data-act="signIn">${t('signIn')}</button>` : ''}</div></div>
       <div class="stats">${stat('sleep', n ? sleepText(n) : '–', t('sleep'))}${stat('water', `${d.water}/8`, t('water'))}${stat('focus', `${d.focus}<u>${t('m')}</u>`, t('focus'))}${mg ? stat('goals', `${progress(mg).pct}%`, goalTitle(mg)) : ''}</div>
       ${ring('day', pct, `<span class="big">${pct}%</span>`)}</section>
       <button class="panel dump" data-act="dump">${svg('brain')}<span><b>${t('dumpT')}</b><span>${t('dumpP')}</span></span><i>${svg('right')}</i></button>
@@ -650,12 +670,63 @@
   let installEvent = null;
   const standalone = () => navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; });
+  /* ---------- account ---------- */
+
+  const syncText = () => t({ ok: 'syOk', wait: 'syWait', login: 'syLogin', denied: 'syDenied', error: 'syError' }[cloud.status()]);
+  function accountBox() {
+    if (!cloud.enabled) return '';
+    if (!cloud.login()) return `<h3>${t('account')}</h3><p>${t('accP')}</p><div class="acts"><button class="btn" data-act="signIn">${t('signIn')}</button><button class="btn soft" data-act="signUp">${t('signUp')}</button></div>`;
+    return `<h3>${t('account')}</h3><p class="sum mail">${esc(cloud.login())}</p><p id="syncState" role="status">${syncText()}</p><div class="acts">${cloud.status() === 'login' ? `<button class="btn" data-act="signIn">${t('signIn')}</button>` : ''}<button class="btn soft" data-act="signOut">${t('signOut')}</button><button class="btn bare" data-act="askRemove">${t('accDel')}</button></div>`;
+  }
+  function signDialog(create, login = '') {
+    show(`<form data-form="sign" data-type="${create ? 'up' : 'in'}"><h2>${t(create ? 'signUp' : 'signIn')}</h2>
+      ${label('login', `<input class="field" name="login" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" value="${esc(login)}">`)}
+      ${create ? `<p>${t('loginP')}</p>` : ''}
+      ${label('pass', `<input class="field" type="password" name="pass" required ${create ? 'minlength="8" autocomplete="new-password"' : 'autocomplete="current-password"'} maxlength="200">`)}
+      ${create ? `<p>${t('passP')}</p>` : ''}<p class="err" id="signErr" role="alert"></p>
+      <div class="acts"><button class="btn">${t(create ? 'signUp' : 'signIn')}</button>${create ? '' : `<button type="button" class="btn bare" data-act="forgot">${t('forgot')}</button>`}${cancelBtn()}</div>
+      <button type="button" class="swap" data-act="${create ? 'signIn' : 'signUp'}">${t(create ? 'haveAcc' : 'noAcc')}</button></form>`, login ? '[name=pass]' : '[name=login]');
+  }
+  const authError = (e) => t({
+    CLOSED: 'eClosed', BAD_LOGIN: 'eLogin', NO_MAIL: 'eNoMail', EMAIL_EXISTS: 'eExists', NETWORK: 'eNet', WEAK_PASSWORD: 'passP', INVALID_EMAIL: 'eLogin', TOO_MANY_ATTEMPTS_TRY_LATER: 'eMany',
+    INVALID_LOGIN_CREDENTIALS: 'ePass', INVALID_PASSWORD: 'ePass', EMAIL_NOT_FOUND: 'ePass'
+  }[e.code] || 'eOther');
+  // Runs a request from a dialog form: locks its buttons and shows the reason when it fails
+  async function attempt(form, fn) {
+    const buttons = [...form.querySelectorAll('button')];
+    const err = form.querySelector('.err');
+    err.textContent = '';
+    buttons.forEach((b) => { b.disabled = true; });
+    try { await fn(); } catch (e) {
+      if (!e.code) console.error(e);
+      err.textContent = authError(e);
+    }
+    buttons.forEach((b) => { b.disabled = false; });
+  }
+  // Entries made on this device without an account, or null when there is nothing worth moving
+  function guestState() {
+    let g = null;
+    try { g = normalise(JSON.parse(localStorage.getItem(cloud.guestKey))); } catch { /* nothing saved */ }
+    const used = g && (Object.keys(g.days).length || g.habits.length || g.orders.length || Object.keys(g.wheel).length ||
+      g.goals.some((x) => !x.seed || x.title || x.target || x.entries.length || x.steps.length));
+    return used ? g : null;
+  }
+
+  // First screen for someone who has not signed in on this device
+  const SKIP = `${cloud.guestKey}:skip`;
+  function welcome() {
+    if (!cloud.enabled || cloud.login() || localStorage.getItem(SKIP)) return;
+    show(`<div class="welcome"><img src="icons/icon-192.png" alt="" width="84" height="84"><h2>${t('app')}</h2><p>${t('accP')}</p>
+      <button class="btn wide" data-act="signUp">${t('signUp')}</button><button class="btn soft wide" data-act="signIn">${t('signIn')}</button>
+      <button class="swap" data-act="skip">${t('skip')}</button></div>`);
+  }
+
   function settingsDialog() {
-    show(`<h2>${t('settings')}</h2><div class="pair">${label('yourName', `<input class="field" id="name" maxlength="40" autocomplete="off" value="${esc(state.name)}">`)}
+    show(`<h2>${t('settings')}</h2>${accountBox()}<div class="pair">${label('yourName', `<input class="field" id="name" maxlength="40" autocomplete="off" value="${esc(state.name)}">`)}
       ${label('language', `<select class="field" id="lang">${options(LANGS, state.lang, (l) => ({ uk: 'Українська', ru: 'Русский', en: 'English' }[l]))}</select>`)}</div>
       ${standalone() ? '' : `<h3>${t('instT')}</h3>${installEvent ? `<div class="acts"><button class="btn soft" data-act="install">${t('instB')}</button></div>` : `<p>${t('instP')}</p>`}`}
       <h3>${t('icsT')}</h3><p>${t('icsP')}</p><div class="acts"><button class="btn soft" data-act="ics">${t('icsB')}</button></div>
-      <h3>${t('backupT')}</h3><p>${t('backupP')}</p><div class="acts"><button class="btn soft" data-act="export">${t('exportB')}</button><button class="btn soft" data-act="import">${t('importB')}</button></div>
+      <h3>${t('backupT')}</h3><p>${t(cloud.login() ? 'backupC' : 'backupP')}</p><div class="acts"><button class="btn soft" data-act="export">${t('exportB')}</button><button class="btn soft" data-act="import">${t('importB')}</button></div>
       <div class="acts end"><button class="btn" data-act="closeDlg">${t('close')}</button></div>`);
   }
 
@@ -783,6 +854,36 @@
       draft = '';
     },
     settings: settingsDialog,
+    signIn: () => signDialog(false, cloud.login()),
+    signUp: () => signDialog(true),
+    skip: () => { localStorage.setItem(SKIP, '1'); dlg.close(); },
+    forgot: () => {
+      const form = dlg.querySelector('form');
+      const { login } = form.elements;
+      if (!login.reportValidity()) return;
+      attempt(form, async () => {
+        await cloud.reset(login.value.trim()).catch((e) => { if (e.code !== 'EMAIL_NOT_FOUND') throw e; });
+        form.querySelector('.err').textContent = t('resetSent');
+      });
+    },
+    moveGuest: async () => {
+      const g = guestState();
+      dlg.close();
+      if (!g) return;
+      state = normalise({ ...cloud.adopt(state, g), lang: state.lang });
+      commit();
+      await cloud.sync();
+      if (!cloud.dirty()) localStorage.removeItem(cloud.guestKey); // the cloud has them now
+      toast(t('guestMoved'));
+    },
+    signOut: async () => {
+      dlg.close();
+      if (await cloud.leave()) { toast(t('signedOut')); welcome(); }
+      else show(`<h2>${t('outT')}</h2><p>${t('outP')}</p><div class="acts"><button class="btn" data-act="closeDlg">${t('stay')}</button><button class="btn soft" data-act="forceOut">${t('outForce')}</button></div>`);
+    },
+    forceOut: async () => { dlg.close(); await cloud.leave(true); toast(t('signedOut')); },
+    askRemove: () => show(`<form data-form="remove"><h2>${t('accDel')}</h2><p>${t('accDelP')}</p><input autocomplete="username" value="${esc(cloud.login())}" hidden>${label('pass', '<input class="field" type="password" name="pass" required autocomplete="current-password">')}
+      <p class="err" role="alert"></p><div class="acts"><button class="btn">${t('accDelB')}</button>${cancelBtn()}</div></form>`, '[name=pass]'),
     install: () => { installEvent.prompt(); installEvent = null; dlg.close(); },
     closeDlg: () => dlg.close(),
     undo: () => { if (undoState) { state = JSON.parse(undoState); hideToast(); commit(); } },
@@ -862,6 +963,18 @@
       dlg.close();
       confetti(innerWidth / 2, innerHeight / 2, 40);
       return true;
+    },
+    sign: (f, _, form) => {
+      attempt(form, async () => {
+        await cloud.enter(f.login.value, f.pass.value, form.dataset.type === 'up');
+        if (guestState()) show(`<h2>${t('guestT')}</h2><p>${t('guestP')}</p><div class="acts"><button class="btn" data-act="moveGuest">${t('guestYes')}</button><button class="btn soft" data-act="closeDlg">${t('guestNo')}</button></div>`);
+        else { dlg.close(); toast(t('signedIn')); }
+      });
+      return false;
+    },
+    remove: (f, _, form) => {
+      attempt(form, async () => { await cloud.remove(f.pass.value); dlg.close(); toast(t('accGone')); });
+      return false;
     },
     dump: (f) => {
       draft = f.text.value;
@@ -967,7 +1080,7 @@
     else toast(t('badFile'));
   });
   window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
-  window.addEventListener('storage', (e) => { if (e.key === KEY) { state = load(); render(); } });
+  window.addEventListener('storage', (e) => { if (e.key === cloud.key()) { state = load(); render(); } });
   wide.addEventListener('change', render);
   // Refresh "today" when the app is reopened on another date.
   let renderedOn = iso(new Date());
@@ -980,6 +1093,8 @@
 
   render();
   tick();
+  cloud.start();
+  welcome();
   setInterval(tick, 1000);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
