@@ -3,8 +3,7 @@
 // scatter: the field is drawn back like a bowstring and throws its dots. dance: the dots circle into a check mark.
 window.passFx = (() => {
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const PINK = '#ff4fa8';
-  const RED = '#ff8f9c';
+  const WHITE = '#fff';
   const clamp = (x) => Math.min(1, Math.max(0, x));
   const part = (t, from, to) => clamp((t - from) / (to - from));
   const inOut = (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
@@ -56,7 +55,7 @@ window.passFx = (() => {
     const left = parseFloat(css.paddingLeft) + parseFloat(css.borderLeftWidth);
     const fit = Math.floor((input.clientWidth - left * 2) / pitch);
     const n = Math.min(input.value.length, fit);
-    return { r: Math.min(3.2, pitch * 0.36), xs: Array.from({ length: n }, (_, i) => left + pitch * (i + 0.5)), sunk: css.backgroundColor, radius: parseFloat(css.borderTopLeftRadius) };
+    return { r: Math.min(3.2, pitch * 0.36), xs: Array.from({ length: n }, (_, i) => left + pitch * (i + 0.5)) };
   }
   function dot(ctx, x, y, r, color, alpha = 1) {
     ctx.globalAlpha = alpha;
@@ -69,7 +68,7 @@ window.passFx = (() => {
 
   function scatter(input) {
     if (calm.matches || !input.value) return;
-    const { xs, r, sunk, radius } = dotsOf(input);
+    const { xs, r } = dotsOf(input);
     const PULL = 420;
     const DEPTH = 30;
     let flying = null;
@@ -88,21 +87,11 @@ window.passFx = (() => {
       const depth = after < 0 ? DEPTH * out(t / PULL) + Math.sin(t / 14) * 1.2 * (t / PULL) : DEPTH * Math.cos(after * 34) * Math.exp(-after * 7);
       const sag = (x) => { const k = clamp(x / b.width); return 4 * k * (1 - k) * depth; };
       if (!shown) {
-        const { left: x, top: y, right: x2, bottom: y2, width: w } = b;
         ctx.beginPath();
-        ctx.moveTo(x + radius, y);
-        ctx.quadraticCurveTo(x + w / 2, y + depth * 2, x2 - radius, y);
-        ctx.quadraticCurveTo(x2, y, x2, y + radius);
-        ctx.lineTo(x2, y2 - radius);
-        ctx.quadraticCurveTo(x2, y2, x2 - radius, y2);
-        ctx.quadraticCurveTo(x + w / 2, y2 + depth * 2, x + radius, y2);
-        ctx.quadraticCurveTo(x, y2, x, y2 - radius);
-        ctx.lineTo(x, y + radius);
-        ctx.quadraticCurveTo(x, y, x + radius, y);
-        ctx.fillStyle = sunk;
-        ctx.fill();
-        ctx.strokeStyle = RED;
-        ctx.lineWidth = 1.5;
+        ctx.moveTo(b.left, b.bottom);
+        ctx.quadraticCurveTo(b.left + b.width / 2, b.bottom + depth * 2, b.right, b.bottom);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
         ctx.stroke();
       }
       if (after < 0) {
@@ -179,8 +168,8 @@ window.passFx = (() => {
         ctx.lineJoin = 'round';
         // each dancer pulls an arc behind it until the arcs meet
         if (close > 0) {
-          if (lock > 0) dot(ctx, 0, 0, R, PINK, 0.2 * lock);
-          ctx.strokeStyle = PINK;
+          if (lock > 0) dot(ctx, 0, 0, R, WHITE, 0.2 * lock);
+          ctx.strokeStyle = WHITE;
           ctx.lineWidth = mix(2, 5, close);
           for (let i = 0; i < n; i++) {
             const a = turn + (i / n) * Math.PI * 2 - Math.PI / 2;

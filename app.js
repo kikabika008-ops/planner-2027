@@ -209,12 +209,12 @@
     habits: '<path d="M16 10a6 6 0 1 1-1.800-4.200M16 3v3.500h-3.500"/>',
     note: '<path d="M4 16l.8-3.500L13 4.300a1.600 1.600 0 0 1 2.300 0l.4.4a1.600 1.600 0 0 1 0 2.300L7.500 15.200 4 16Z"/>',
     step: '<path d="M4 16h4v-4h4V8h4V4"/>',
+    out: '<path d="M5 15 15 5M7 5h8v8"/>',
     right: '<path d="M4 10h12M11 5l5 5-5 5"/>',
     brain: '<path d="M10 4.200A2.700 2.700 0 0 0 5 5.300 2.800 2.800 0 0 0 3.500 10 2.900 2.900 0 0 0 5.600 14.800 2.500 2.500 0 0 0 10 15.500V4.200Zm0 0a2.700 2.700 0 0 1 5 1.100 2.800 2.800 0 0 1 1.500 4.700 2.900 2.900 0 0 1-2.100 4.800 2.500 2.500 0 0 1-4.400.7M7 8.500c.9 0 1.600.6 1.600 1.500M13 8.500c-.9 0-1.600.6-1.600 1.500"/>'
   };
   const svg = (n) => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[n]}</svg>`;
-  const chip = (n, tone = n) => `<i class="chip c-${tone}">${svg(n)}</i>`;
-  const title = (icon, text, extra = '') => `<div class="ptitle">${chip(icon)}<h2>${esc(text)}</h2>${extra}</div>`;
+  const title = (text, extra = '') => `<div class="ptitle"><h2>${esc(text)}</h2>${extra}</div>`;
   const ico = (act, id, label, body, goal = '') => `<button class="icon" data-act="${act}" data-id="${esc(id)}" data-goal="${esc(goal)}" aria-label="${esc(label)}" title="${esc(label)}">${body}</button>`;
   const delBtn = (act, id, goal) => ico(act, id, t('del'), '×', goal);
   const check = (act, id, on, text, extra = '') =>
@@ -225,7 +225,7 @@
 
   const shown = {}; // last drawn value per ring, so it animates from there
   const ring = (id, pct, inner, cls = '') =>
-    `<div class="orb ${cls}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="55"/><circle class="arc" cx="60" cy="60" r="55" pathLength="100" data-ring="${esc(id)}" data-to="${pct}" style="--p:${shown[id] ?? 0}"/></svg><div class="ball">${inner}</div></div>`;
+    `<div class="orb ${cls}" data-ring="${esc(id)}" data-to="${pct}" style="--p:${shown[id] ?? 0}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="55"/><circle class="arc" cx="60" cy="60" r="55" pathLength="100"/></svg><div class="ball">${inner}</div></div>`;
 
   /* ---------- today ---------- */
 
@@ -254,7 +254,7 @@
     const rows = byTime(d.tasks).sort((a, b) => a.done - b.done).map((x) =>
       `<li>${check('task', x.id, x.done, x.t, x.time ? `<span class="tag">${x.time}</span>` : '')}${!x.done && k < LAST ? ico('tomorrow', x.id, t('toTomorrow'), svg('right')) : ''}${ico('editTask', x.id, t('edit'), svg('note'))}</li>`).join('');
     const banner = late.length ? `<div class="late"><span>${t('overdue', { n: late.length })}</span><button class="btn soft" data-act="pull">${t('pullToday')}</button></div>` : '';
-    return `<section class="panel">${title('today', t('tasks'), d.tasks.length ? `<span class="meta">${t('doneOf', { a: done, b: d.tasks.length })}</span>` : '')}${banner}${rows ? `<ul class="rows">${rows}</ul>` : `<p class="empty">${t('noTasks')}</p>`}${adder('task', 'newTask')}</section>`;
+    return `<section class="panel">${title(t('tasks'), d.tasks.length ? `<span class="meta">${t('doneOf', { a: done, b: d.tasks.length })}</span>` : '')}${banner}${rows ? `<ul class="rows">${rows}</ul>` : `<p class="empty">${t('noTasks')}</p>`}${adder('task', 'newTask')}</section>`;
   }
 
   function stepsCard(k) {
@@ -265,14 +265,14 @@
       const on = names.includes(s.t);
       return `<li><div class="two-line"><b>${esc(s.t)}</b><span>${esc(goalTitle(g))}</span></div><button class="btn soft" data-act="planStep" data-id="${esc(s.id)}" data-goal="${esc(g.id)}" ${on ? 'disabled' : ''}>${t(on ? 'inPlan' : 'toPlan')}</button></li>`;
     }).join('');
-    return rows ? `<section class="panel">${title('step', t('stepsT'))}<ul class="rows">${rows}</ul></section>` : '';
+    return rows ? `<section class="panel">${title(t('stepsT'))}<ul class="rows">${rows}</ul></section>` : '';
   }
 
   function habitsCard(k) {
     const week = weekOf(k);
     const rows = state.habits.map((h) => `<li class="habit"><div class="two-line"><b>${esc(h.t)}</b><span>${t('streak', { n: streak(h.id, k) })}</span></div><div class="wk">${week.map((w) =>
       `<button class="${w === k ? 'cur' : ''}" data-act="habit" data-id="${esc(h.id)}|${w}" aria-pressed="${dayData(w).habits.includes(h.id)}" aria-label="${esc(`${h.t}, ${longDate(w)}`)}" ${inRange(w) ? '' : 'disabled'}>${esc(fmtDate(w, { weekday: 'short' }).slice(0, 2))}</button>`).join('')}</div>${delBtn('delHabit', h.id)}</li>`).join('');
-    return `<section class="panel">${title('habits', t('habits'))}${rows ? `<ul class="rows">${rows}</ul>` : `<p class="empty">${t('noHabits')}</p>`}${adder('habit', 'newHabit')}</section>`;
+    return `<section class="panel">${title(t('habits'))}${rows ? `<ul class="rows">${rows}</ul>` : `<p class="empty">${t('noHabits')}</p>`}${adder('habit', 'newHabit')}</section>`;
   }
 
   /* ---------- sliders ---------- */
@@ -337,11 +337,11 @@
   }
   function sleepCard(d) {
     const { from, to } = d.sleep || { from: '', to: '' };
-    return `<section class="panel">${title('sleep', t('sleep'))}<div id="slFace">${sleepFace(sleepMin(d.sleep))}</div>${timeSet('slFrom', from)}${timeSet('slTo', to)}</section>`;
+    return `<section class="panel">${title(t('sleep'))}<div id="slFace">${sleepFace(sleepMin(d.sleep))}</div>${timeSet('slFrom', from)}${timeSet('slTo', to)}</section>`;
   }
 
   function waterCard(d) {
-    return `<section class="panel">${title('water', t('water'))}<div class="water"><div class="glass"><i id="waterFill" style="height:${clamp(d.water / 8, 0, 1) * 100}%"></i></div><div><p class="big" id="waterNum">${d.water}</p><p class="hint">${t('glasses')}</p></div></div>
+    return `<section class="panel">${title(t('water'))}<div class="water"><div class="glass"><i id="waterFill" style="height:${clamp(d.water / 8, 0, 1) * 100}%"></i></div><div><p class="big" id="waterNum">${d.water}</p><p class="hint">${t('glasses')}</p></div></div>
       ${slider('water', { min: 0, max: Math.max(8, d.water), value: d.water, name: t('water') })}
       <div class="acts"><button class="btn soft" data-act="water" data-id="1">${t('glass')}</button><button class="btn bare" data-act="water" data-id="-1" ${d.water ? '' : 'disabled'}>${t('minus')}</button></div></section>`;
   }
@@ -352,7 +352,7 @@
     const on = !!state.timer;
     const face = `<span class="big" id="clock">${on ? clockText() : `${state.focusLen}:00`}</span>`;
     if (on) shown.focus = timerPct().toFixed(1); else shown.focus = 0;
-    return `<section class="panel">${title('focus', t('focus'), `<span class="meta">${t('focusP', { n: d.focus })}</span>`)}${ring('focus', shown.focus, face, 'flat')}
+    return `<section class="panel">${title(t('focus'), `<span class="meta">${t('focusP', { n: d.focus })}</span>`)}${ring('focus', shown.focus, face, 'flat')}
       ${on ? '' : slider('focusLen', { ...FOCUS, value: state.focusLen, name: t('focus'), says: t('min', { n: state.focusLen }) })}
       <button class="btn ${on ? 'soft' : ''} wide" data-act="${on ? 'stopFocus' : 'startFocus'}">${t(on ? 'stop' : 'start')}</button></section>`;
   }
@@ -364,14 +364,16 @@
     const mg = moneyGoal();
     const n = sleepMin(d.sleep);
     const date = cap(fmtDate(k, { weekday: 'long', day: 'numeric', month: 'long' }));
-    const stat = (icon, value, label) => `<div class="stat">${chip(icon)}<b>${value}</b><span>${esc(label)}</span></div>`;
+    const stat = (value, label) => `<li><span>${esc(label)}</span><b>${value}</b></li>`;
+    shown.day ??= 0;
     const line = yearLine();
-    return `<section class="panel head"><button class="icon mset" data-act="settings" aria-label="${t('settings')}">${svg('settings')}</button><div class="hello"><h1>${esc(isToday ? greeting() : date)}</h1>${isToday ? `<p>${esc(date)}</p>` : ''}
-        <div class="acts">${ico('day', shift(k, -1), t('prev'), '‹')}${ico('day', shift(k, 1), t('next'), '›')}${isToday ? (line ? `<span class="pill">${line}</span>` : '') : `<button class="btn soft" data-act="day" data-id="${today()}">${t('backToday')}</button>`}${all ? `<span class="pill">${t('doneOf', { a: done, b: all })}</span>` : ''}${cloud.enabled && !cloud.login() && isToday ? `<button class="btn soft" data-act="signIn">${t('signIn')}</button>` : ''}</div></div>
-      <div class="stats">${stat('sleep', n ? sleepText(n) : '–', t('sleep'))}${stat('water', `${d.water}/8`, t('water'))}${stat('focus', `${d.focus}<u>${t('m')}</u>`, t('focus'))}${mg ? stat('goals', `${progress(mg).pct}%`, goalTitle(mg)) : ''}</div>
-      ${ring('day', pct, `<span class="big">${pct}%</span>`)}</section>
-      <button class="panel dump" data-act="dump">${svg('brain')}<span><b>${t('dumpT')}</b><span>${t('dumpP')}</span></span><i>${svg('right')}</i></button>
-      <div class="cols"><div>${tasksCard(k)}${stepsCard(k)}${habitsCard(k)}<section class="panel">${title('note', t('note'))}<textarea class="field" id="note" aria-label="${t('note')}" placeholder="${t('noteHint')}">${esc(d.note)}</textarea></section></div>
+    return `<section class="head"><h1>${esc(isToday ? greeting() : date)}</h1><button class="icon mset" data-act="settings" aria-label="${t('settings')}">${svg('settings')}</button>
+        <div class="orb moon" data-ring="day" data-to="${pct}" style="--p:${shown.day}"><img src="img/moon.webp" alt=""><img class="lit" src="img/moon.webp" alt=""><b class="big">${pct}%</b></div>
+        <div class="info">${isToday ? `<h2>${esc(date)}</h2>` : ''}${line && isToday ? `<p>${line}</p>` : ''}
+        <ul class="facts">${all ? stat(t('doneOf', { a: done, b: all }), t('tasks')) : ''}${stat(n ? sleepText(n) : '–', t('sleep'))}${stat(`${d.water}/8`, t('water'))}${stat(`${d.focus}<u>${t('m')}</u>`, t('focus'))}${mg ? stat(`${progress(mg).pct}%`, goalTitle(mg)) : ''}</ul>
+        <div class="acts">${ico('day', shift(k, -1), t('prev'), '‹')}${ico('day', shift(k, 1), t('next'), '›')}${isToday ? '' : `<button class="btn soft" data-act="day" data-id="${today()}">${t('backToday')}</button>`}${cloud.enabled && !cloud.login() && isToday ? `<button class="btn soft" data-act="signIn">${t('signIn')}</button>` : ''}</div></div></section>
+      <button class="dump" data-act="dump"><b>${t('dumpT')}</b>${svg('out')}<span>${t('dumpP')}</span></button>
+      <div class="cols"><div>${tasksCard(k)}${stepsCard(k)}${habitsCard(k)}<section class="panel">${title(t('note'))}<textarea class="field" id="note" aria-label="${t('note')}" placeholder="${t('noteHint')}">${esc(d.note)}</textarea></section></div>
       <div>${sleepCard(d)}${waterCard(d)}${focusCard(d)}</div></div>`;
   }
 
@@ -565,15 +567,27 @@
   }
 
   const focusKey = (el) => el && (el.id || (el.dataset && el.dataset.act && `${el.dataset.act}|${el.dataset.id}`));
+  // The page title fills the width. Very long ones keep a readable size and wrap.
+  function fitTitle() {
+    const h = $('#view h1');
+    if (!h) return;
+    h.style.cssText = 'font-size:100px;white-space:nowrap;width:max-content;max-width:none';
+    const size = Math.min(230, (100 * h.parentElement.clientWidth) / h.offsetWidth);
+    h.style.cssText = `font-size:${Math.max(size * 0.995, 38)}px;${size < 38 ? '' : 'white-space:nowrap'}`;
+  }
+  window.addEventListener('resize', fitTitle);
+  document.fonts?.addEventListener('loadingdone', fitTitle);
   function render() {
     const r = route();
     const held = focusKey(document.activeElement);
     document.documentElement.lang = state.lang;
     document.title = t('app');
-    $('#nav').innerHTML = VIEWS.map((v) => `<a href="#${v}"${v === r.tab ? ' aria-current="page"' : ''}>${chip(v)}<span>${t(v)}</span></a>`).join('');
-    $('#setBtn').innerHTML = `${chip('settings')}<span>${t('settings')}</span>`;
-    $('#setBtn').setAttribute('aria-label', t('settings'));
+    $('#nav').innerHTML = VIEWS.map((v) => `<a href="#${v}"${v === r.tab ? ' aria-current="page"' : ''}>${t(v)}</a>`).join('');
+    $('#setBtn').textContent = t('settings');
     $('#view').innerHTML = r.html();
+    fitTitle();
+    const band = `${t('app')} / ${yearLine() || YEAR} / `.repeat(4);
+    if ($('#band').textContent !== band) $('#band').textContent = band;
     if (held && !dlg.open) {
       const el = document.getElementById(held) || $$('[data-act]').find((x) => focusKey(x) === held);
       if (el) el.focus({ preventScroll: true });
@@ -608,7 +622,7 @@
     if (calm.matches) return;
     for (let i = 0; i < n; i++) {
       const p = document.createElement('i');
-      p.style.cssText = `left:${x}px;top:${y}px;background:${['#fff', '#ff8fc8', '#ff4fa8', '#c79bff', '#ffd27a'][i % 5]}`;
+      p.style.cssText = `left:${x}px;top:${y}px;background:${['#fff', '#8e8e8e', '#fff', '#444'][i % 4]}`;
       $('#fx').append(p);
       const a = Math.random() * 2 * Math.PI;
       const r = 40 + Math.random() * (n > 20 ? 260 : 70);
@@ -780,7 +794,7 @@
   const SKIP = `${cloud.guestKey}:skip`;
   function welcome() {
     if (!cloud.enabled || cloud.login() || localStorage.getItem(SKIP)) return;
-    show(`<div class="welcome"><img src="icons/icon-192.png" alt="" width="84" height="84"><h2>${t('app')}</h2><p>${t('accP')}</p>
+    show(`<div class="welcome"><img src="img/moon.webp" alt="" width="150" height="150"><h2>${t('app')}</h2><p>${t('accP')}</p>
       <button class="btn wide" data-act="signUp">${t('signUp')}</button><button class="btn soft wide" data-act="signIn">${t('signIn')}</button>
       <button class="swap" data-act="skip">${t('skip')}</button></div>`);
   }
@@ -799,7 +813,7 @@
   let draft = '';
   let sorted = [];
   function dumpDialog() {
-    show(`<form data-form="dump"><div class="ptitle">${chip('brain', 'goals')}<h2>${t('dumpT')}</h2></div><textarea class="field" name="text" id="dumpText" aria-label="${t('dumpT')}" placeholder="${esc(t('dumpHint'))}">${esc(draft)}</textarea><p>${t('dumpRule')}</p><div class="acts"><button class="btn">${t('dumpGo')}</button>${cancelBtn()}</div></form>`, '#dumpText');
+    show(`<form data-form="dump"><div class="ptitle"><h2>${t('dumpT')}</h2></div><textarea class="field" name="text" id="dumpText" aria-label="${t('dumpT')}" placeholder="${esc(t('dumpHint'))}">${esc(draft)}</textarea><p>${t('dumpRule')}</p><div class="acts"><button class="btn">${t('dumpGo')}</button>${cancelBtn()}</div></form>`, '#dumpText');
   }
   function reviewDialog() {
     const now = today();
@@ -812,7 +826,7 @@
         const name2 = (v) => (v === now ? t('today') : v === tom ? t('tomorrowW') : v === 'habit' ? t('kHabit') : v === 'goal' ? t('kGoal') : cap(fmtDate(v, { weekday: 'short', day: 'numeric', month: 'short' })));
         return `<li><span class="two-line"><b>${esc(x.t)}</b>${x.kind === 'task' && x.time ? `<span>${x.time}</span>` : ''}</span><select class="mini-sel" data-sorted="${i}" aria-label="${esc(x.t)}">${options(opts, x.kind === 'task' ? x.date : x.kind, name2)}</select>${ico('dropSorted', i, t('del'), '×')}</li>`;
       }).join('');
-      return `<section><div class="ptitle">${chip(name === 'upcoming' ? 'week' : name)}<h3>${t(name)}</h3></div>${rows ? `<ul class="rows">${rows}</ul>` : `<p class="empty">${t('nothing')}</p>`}</section>`;
+      return `<section><div class="ptitle"><h3>${t(name)}</h3></div>${rows ? `<ul class="rows">${rows}</ul>` : `<p class="empty">${t('nothing')}</p>`}</section>`;
     }).join('');
     show(`<h2>${t('dumpCheck')}</h2><div class="sorted">${cols}</div><div class="acts"><button class="btn" data-act="addSorted" ${sorted.length ? '' : 'disabled'}>${t('dumpAdd', { n: sorted.length })}</button><button class="btn soft" data-act="dump">${t('dumpEdit')}</button>${cancelBtn()}</div>`, '', true);
   }
