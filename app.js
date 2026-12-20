@@ -370,7 +370,7 @@
     return `<section class="head"><h1>${esc(isToday ? greeting() : date)}</h1><button class="icon mset" data-act="settings" aria-label="${t('settings')}">${svg('settings')}</button>
         <div class="orb moon" data-ring="day" data-to="${pct}" style="--p:${shown.day}"><img src="img/moon.webp" alt=""><img class="lit" src="img/moon.webp" alt=""><b class="big">${pct}%</b></div>
         <div class="info">${isToday ? `<h2>${esc(date)}</h2>` : ''}${line && isToday ? `<p>${line}</p>` : ''}
-        <ul class="facts">${all ? stat(t('doneOf', { a: done, b: all }), t('tasks')) : ''}${stat(n ? sleepText(n) : '–', t('sleep'))}${stat(`${d.water}/8`, t('water'))}${stat(`${d.focus}<u>${t('m')}</u>`, t('focus'))}${mg ? stat(`${progress(mg).pct}%`, goalTitle(mg)) : ''}</ul>
+        <ul class="facts">${all ? stat(`${done}/${all}`, t('tasks')) : ''}${stat(n ? sleepText(n) : '–', t('sleep'))}${stat(`${d.water}/8`, t('water'))}${stat(`${d.focus}<u>${t('m')}</u>`, t('focus'))}${mg ? stat(`${progress(mg).pct}%`, goalTitle(mg)) : ''}</ul>
         <div class="acts">${ico('day', shift(k, -1), t('prev'), '‹')}${ico('day', shift(k, 1), t('next'), '›')}${isToday ? '' : `<button class="btn soft" data-act="day" data-id="${today()}">${t('backToday')}</button>`}${cloud.enabled && !cloud.login() && isToday ? `<button class="btn soft" data-act="signIn">${t('signIn')}</button>` : ''}</div></div></section>
       <button class="dump" data-act="dump"><b>${t('dumpT')}</b>${svg('out')}<span>${t('dumpP')}</span></button>
       <div class="cols"><div>${tasksCard(k)}${stepsCard(k)}${habitsCard(k)}<section class="panel">${title(t('note'))}<textarea class="field" id="note" aria-label="${t('note')}" placeholder="${t('noteHint')}">${esc(d.note)}</textarea></section></div>
@@ -802,7 +802,7 @@
   function settingsDialog() {
     show(`<h2>${t('settings')}</h2>${accountBox()}<div class="pair">${label('yourName', `<input class="field" id="name" maxlength="40" autocomplete="off" value="${esc(state.name)}">`)}
       ${label('language', `<select class="field" id="lang">${options(LANGS, state.lang, (l) => ({ uk: 'Українська', ru: 'Русский', en: 'English' }[l]))}</select>`)}</div>
-      <label class="check"><input type="checkbox" id="clicks" ${window.plannerClick.quiet() ? '' : 'checked'}>${t('clicks')}</label>
+      <div class="sound">${label('clicks', `<select class="field" id="clicks">${options(window.plannerClick.kinds, window.plannerClick.kind(), (k) => t(`snd_${k}`))}</select>`)}</div>
       ${standalone() ? '' : `<h3>${t('instT')}</h3>${installEvent ? `<div class="acts"><button class="btn soft" data-act="install">${t('instB')}</button></div>` : `<p>${t('instP')}</p>`}`}
       <h3>${t('icsT')}</h3><p>${t('icsP')}</p><div class="acts"><button class="btn soft" data-act="ics">${t('icsB')}</button></div>
       <h3>${t('backupT')}</h3><p>${t(cloud.login() ? 'backupC' : 'backupP')}</p><div class="acts"><button class="btn soft" data-act="export">${t('exportB')}</button><button class="btn soft" data-act="import">${t('importB')}</button></div>
@@ -1108,7 +1108,7 @@
     const el = e.target;
     if (el.id === 'water') { editDay(curDay, (d) => { d.water = Number(el.value); }); commit(); }
     if (el.id === 'focusLen') { state.focusLen = Number(el.value); commit(); }
-    if (el.id === 'clicks') window.plannerClick.setQuiet(!el.checked);
+    if (el.id === 'clicks') window.plannerClick.choose(el.value);
     if (el.id === 'lang') { state.lang = el.value; commit(); settingsDialog(); }
     if (el.id === 'name') { state.name = el.value.trim(); commit(); }
     if (el.id === 'goalType') $('#targetBox').innerHTML = targetFields(el.value, null);

@@ -88,7 +88,10 @@ window.passFx = (() => {
       const sag = (x) => { const k = clamp(x / b.width); return 4 * k * (1 - k) * depth; };
       if (!shown) {
         ctx.beginPath();
-        ctx.moveTo(b.left, b.bottom);
+        ctx.moveTo(b.right, b.bottom);
+        ctx.lineTo(b.right, b.top);
+        ctx.lineTo(b.left, b.top);
+        ctx.lineTo(b.left, b.bottom);
         ctx.quadraticCurveTo(b.left + b.width / 2, b.bottom + depth * 2, b.right, b.bottom);
         ctx.strokeStyle = '#fff';
         ctx.lineWidth = 2;
