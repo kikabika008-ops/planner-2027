@@ -1,6 +1,6 @@
 /* Colour blocks: every part of the day is a solid block of its own colour, set edge to edge. */
 :root {
-  --paper: #f1efea;
+  --paper: #ebecee;
   --ink: #151515;
   --tomato: #ff5a36;
   --sun: #ffd43d;
@@ -52,7 +52,7 @@ a { color: inherit; }
 .side { position: sticky; top: 0; z-index: 5; display: flex; align-items: stretch; background: var(--ink); color: var(--paper); --bg: var(--ink); --fg: var(--paper); }
 #nav { display: flex; flex: 1; }
 .logo { display: grid; place-items: center; padding: 0 24px; font-size: 22px; font-weight: 900; letter-spacing: -.04em; text-decoration: none; background: var(--tomato); color: var(--ink); }
-#nav a, #setBtn { display: grid; place-items: center; padding: 18px 16px; font-size: 16px; font-weight: 700; text-decoration: none; color: rgb(241 239 234 / .72); transition: color .15s, background .15s; }
+#nav a, #setBtn { display: grid; place-items: center; padding: 18px 16px; font-size: 16px; font-weight: 700; text-decoration: none; color: rgb(235 236 238 / .72); transition: color .15s, background .15s; }
 #nav a { flex: 1; }
 #nav a[aria-current] { background: var(--paper); color: var(--ink); }
 @media (hover: hover) { #nav a:not([aria-current]):hover, #setBtn:hover { color: var(--paper); background: #2b2b2b; } }
@@ -229,7 +229,7 @@ textarea.field { min-height: 120px; resize: vertical; display: block; line-heigh
 .ev { width: 100%; padding: 4px 8px; border-radius: 6px; font-size: 13px; font-weight: 700; line-height: 1.25; background: var(--sun); color: var(--ink); overflow: hidden; text-overflow: ellipsis; cursor: grab; }
 .ev small { font-weight: 800; font-size: 12px; }
 @media (hover: hover) { .ev:hover { background: var(--ink); color: var(--sun); } }
-.ev.done { background: #e4e1da; color: #6b6b6b; text-decoration: line-through; }
+.ev.done { background: #dcdde0; color: #6b6b6b; text-decoration: line-through; }
 .hours > div:first-child { display: grid; grid-auto-rows: var(--h); }
 .hours .hr { padding-left: 8px; transform: translateY(2px); }
 .col { position: relative; border-left: 2px solid var(--paper); cursor: copy; background: repeating-linear-gradient(var(--paper) 0 1px, transparent 1px var(--h)); }
@@ -295,7 +295,7 @@ summary { cursor: pointer; padding: 14px 0 8px; font-weight: 700; }
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0; overflow: hidden; }
 .wd { padding: 10px 8px; font-size: 13px; font-weight: 700; background: var(--ink); color: var(--paper); }
 .cell { min-height: 112px; padding: 6px; border: 0 solid var(--paper); border-width: 0 2px 2px 0; text-decoration: none; overflow: hidden; }
-@media (hover: hover) { .cell:hover { background: #fbf8f2; } }
+@media (hover: hover) { .cell:hover { background: #f6f7f8; } }
 .cell b { display: inline-grid; place-items: center; min-width: 36px; height: 36px; margin: 2px 0 4px 2px; border-radius: 8px; font-size: 19px; font-weight: 800; letter-spacing: -.03em; }
 .cell b.l0 { color: #8a8a8a; }
 .cell em { display: block; font-style: normal; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -306,7 +306,7 @@ summary { cursor: pointer; padding: 14px 0 8px; font-weight: 700; }
 .wheelp { --bg: #fff; }
 .wheel { width: 100%; max-height: 72vh; cursor: pointer; }
 .slot { fill: var(--paper); stroke: #fff; stroke-width: 2; }
-@media (hover: hover) { .slot:hover { fill: #e4e1da; } }
+@media (hover: hover) { .slot:hover { fill: #dcdde0; } }
 .fill { fill: var(--tomato); pointer-events: none; }
 .wheel text { pointer-events: none; font-family: var(--body); font-weight: 800; letter-spacing: -.02em; }
 .sl { fill: var(--ink); font-size: 17px; }

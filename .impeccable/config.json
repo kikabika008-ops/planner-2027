@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "style.css"
+        ],
+        "createdAt": "2026-12-22T09:13:30.260Z",
+        "reason": "Week grid: 2px paper-coloured column dividers between day cells, not an accent tab on a card"
+      }
+    ]
+  }
+}
