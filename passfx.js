@@ -3,7 +3,7 @@
 // scatter: the field is drawn back like a bowstring and throws its dots. dance: the dots circle into a check mark.
 window.passFx = (() => {
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const WHITE = '#fff';
+  const WHITE = '#151515';
   const clamp = (x) => Math.min(1, Math.max(0, x));
   const part = (t, from, to) => clamp((t - from) / (to - from));
   const inOut = (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
@@ -93,12 +93,12 @@ window.passFx = (() => {
         ctx.lineTo(b.left, b.top);
         ctx.lineTo(b.left, b.bottom);
         ctx.quadraticCurveTo(b.left + b.width / 2, b.bottom + depth * 2, b.right, b.bottom);
-        ctx.strokeStyle = '#fff';
+        ctx.strokeStyle = WHITE;
         ctx.lineWidth = 2;
         ctx.stroke();
       }
       if (after < 0) {
-        for (const x of xs) dot(ctx, b.left + x, b.top + b.height / 2 + sag(x), r, '#fff');
+        for (const x of xs) dot(ctx, b.left + x, b.top + b.height / 2 + sag(x), r, WHITE);
         return true;
       }
       if (!flying) {
@@ -120,7 +120,7 @@ window.passFx = (() => {
         p.y += p.vy * dt;
         if ((p.x < p.r && p.vx < 0) || (p.x > ctx.canvas.clientWidth - p.r && p.vx > 0)) p.vx *= -0.6;
         ctx.globalAlpha = 1 - part(after, 0.75, 1.25);
-        ctx.strokeStyle = '#fff';
+        ctx.strokeStyle = WHITE;
         ctx.lineCap = 'round';
         ctx.lineWidth = p.r * 2;
         ctx.beginPath();
@@ -183,7 +183,7 @@ window.passFx = (() => {
         }
         if (lock > 0) {
           const k = out(lock);
-          ctx.strokeStyle = '#fff';
+          ctx.strokeStyle = WHITE;
           ctx.lineWidth = 7;
           ctx.beginPath();
           ctx.moveTo(...CHECK[0]);
@@ -207,7 +207,7 @@ window.passFx = (() => {
             size = mix(size, 3.5, go);
             alpha = 1 - part(t, 1850, 1950);
           }
-          dot(ctx, mix(from[i].x - cx, x, come), mix(from[i].y - cy, y, come), size, '#fff', alpha * (i < xs.length ? 1 : come));
+          dot(ctx, mix(from[i].x - cx, x, come), mix(from[i].y - cy, y, come), size, WHITE, alpha * (i < xs.length ? 1 : come));
         }
         ctx.restore();
         return t < 2500;

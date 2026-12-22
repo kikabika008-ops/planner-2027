@@ -1,6 +1,6 @@
 // Offline support: answer from cache at once, refresh the cache in the background.
 const PREFIX = 'planner-2027-';
-const CACHE = `${PREFIX}v8`;
+const CACHE = `${PREFIX}v9`;
 const SHELL = ['./', 'index.html', 'style.css', 'i18n.js', 'parse.js', 'config.js', 'cloud.js', 'click.js', 'passfx.js', 'app.js', 'manifest.webmanifest', 'img/moon.webp', 'img/grit.webp', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
